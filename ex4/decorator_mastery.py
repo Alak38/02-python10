@@ -1,14 +1,19 @@
 #!/usr/bin/python3
 import functools
 import time
+from typing import Any, ParamSpec
 from collections.abc import Callable
 
+P = ParamSpec("P")
+spell = Callable[..., str]
+deco = Callable[[spell], spell]
 
-def spell_timer(func: Callable) -> Callable:
+
+def spell_timer(func: spell) -> spell:
     start = time.perf_counter_ns()
 
     @functools.wraps(func)
-    def decorated(*args, **kwargs):
+    def decorated(*args: Any, **kwargs: Any) -> str:
         print(f"Casting {func.__name__}...")
         ret = func(*args, **kwargs)
         end = time.perf_counter_ns()
@@ -19,18 +24,26 @@ def spell_timer(func: Callable) -> Callable:
 
 
 @spell_timer
-def sleeping_beauty(sec: int):
-    """Hello!"""
+def sleeping_beauty(sec: int) -> str:
     time.sleep(sec)
     return "i've slept well... going back to it!"
 
 
-def power_validator(min_power: int) -> Callable:
-
-    def decorator(func: Callable) -> Callable:
+def power_validator(
+        min_power: int
+        ) -> Callable[[Callable[P, str]], Callable[P, str]]:
+    '''This decorator factory creates decorators for spells. The last argument
+     of the spell must be an int (power). This int is compared to "min_power",
+     the int given to the decorator as argument.'''
+    def decorator(func: Callable[P, str]) -> Callable[P, str]:
 
         @functools.wraps(func)
-        def wrapper(*args, **kwargs) -> str:
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> str:
+            if isinstance(args[-1], int):
+                power = args[-1]
+            else:
+                raise TypeError("The last parameter of the function decorated"
+                                " by power_validator must be power (an int)")
             if power > min_power:
                 return func(*args, **kwargs)
             else:
@@ -42,16 +55,13 @@ def power_validator(min_power: int) -> Callable:
 
 
 @power_validator(50)
-def factory_test(
-    target: str,
-    power: int,
-) -> str:
+def factory_test(target: str, pwr: int) -> str:
     return f"Fire spell casted on {target}!"
 
 
-def retry_spell(max_attempts: int) -> Callable:
+def retry_spell(max_attempts: int) -> deco:
 
-    def decorator(func: Callable) -> Callable:
+    def decorator(func: Callable[[], str]) -> Callable[[], str]:
 
         @functools.wraps(func)
         def wrapper() -> str:
@@ -73,7 +83,7 @@ def retry_spell(max_attempts: int) -> Callable:
     return decorator
 
 
-def count_holder(nb_fail) -> Callable:
+def count_holder(nb_fail: int) -> Callable[[], str]:
     count = 0
 
     @retry_spell(3)
@@ -99,20 +109,20 @@ class MageGuild:
         return True
 
     @power_validator(10)
-    def cast_spell(self, spell_name: str, pow: int) -> str:
-        return f"Successfully cast {spell_name} with {pow} power"
+    def cast_spell(self, spell_name: str, pwr: int) -> str:
+        return f"Successfully cast {spell_name} with {pwr} power"
 
 
 if __name__ == "__main__":
     print("Testing spell timer...")
-    print(f"  Return :{sleeping_beauty(1)}")
+    print(f"  Return = {sleeping_beauty(1)}")
 
     print("\nTesting power validator...")
     print("  Creating a decorator with min_power = 50")
-    power = 35
-    print(f"  with power = {power} : {factory_test("enemy", power)}")
-    power = 55
-    print(f"  with power = {power} : {factory_test("dragon", power)}")
+    pwr = 35
+    print(f"  with power = {pwr} : {factory_test("enemy", pwr)}")
+    pwr = 55
+    print(f"  with power = {pwr} : {factory_test("dragon", pwr)}")
 
     print("\nTesting retrying spell...")
     print("== Testing with one fail then success...")
@@ -128,15 +138,17 @@ if __name__ == "__main__":
     print(f"  Validating {name}: {guild.validate_mage_name(name)}")
     name = "Rincevent le R0xx0r!"
     print(f"  Validating {name}: {guild.validate_mage_name(name)}")
-    spell = "Lightning"
-    power = 15
+    name = "Ri"
+    print(f"  Validating {name}: {guild.validate_mage_name(name)}")
+    spell_name = "Lightning"
+    pwr = 15
     print("  Creating a decorator with min_power = 10")
     print(
-        f"  trying to cast {spell} with {power} power: \n"
-        f"    {guild.cast_spell(spell, power)}"
+        f"  trying to cast {spell_name} with {pwr} power: \n"
+        f"    {guild.cast_spell(spell_name, pwr)}"
     )
-    power = 5
+    pwr = 5
     print(
         f"  trying to cast a spell with low power : \n"
-        f"    {guild.cast_spell(spell, power)}"
+        f"    {guild.cast_spell(spell_name, pwr)}"
     )

@@ -2,7 +2,8 @@
 import functools
 from collections.abc import Callable
 from typing import Any
-
+enchant = Callable[[int, str, str], str]
+part_enchant = Callable[[str], str]
 
 def spell_reducer(spells: list[int], operation: str) -> int:
     if operation == "add":
@@ -21,7 +22,7 @@ def enchantement(power: int, element: str, target: str) -> str:
     return f"The {element} spell does {power} dmg to {target}"
 
 
-def partial_enchanter(base_enchantment: Callable) -> dict[str, Callable]:
+def partial_enchanter(base_enchantment: enchant) -> dict[str, part_enchant]:
     fire = functools.partial(enchantement, 50, 'fire')
     ice = functools.partial(enchantement, 50, 'ice')
     thunder = functools.partial(enchantement, 50, 'thunder')
@@ -45,7 +46,7 @@ def is_int(to_check: Any) -> bool:
 def spell_dispatcher() -> Callable[[Any], str]:
 
     @functools.singledispatch
-    def dmg_spell(dmg: int) -> str:
+    def dmg_spell(dmg: Any) -> str:
         if is_int(dmg) is True:
             return f"Damage spell: {dmg} damages"
         else:
